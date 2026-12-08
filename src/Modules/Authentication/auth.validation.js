@@ -44,12 +44,15 @@ export const loginSchema = {
     .keys({
       username: Joi.alternatives()
         .try(
-          Joi.string()
-            .email({ tlds: false })
-            .messages({ "string.email": "VALID_EMAIL" }),
-          Joi.string(),
+          Joi.string().trim().email({ tlds: false }),
+          generalFields.phone,
         )
-        .required(),
+        .required()
+        .messages({
+          "alternatives.match": "VALID_EMAIL_OR_PHONE",
+          "alternatives.types": "VALID_EMAIL_OR_PHONE",
+          "any.required": "MISSING_CREDENTIALS",
+        }),
       password: generalFields.password.required(),
     })
     .required(),

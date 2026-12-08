@@ -63,8 +63,8 @@ export const authPaths = {
   "/auth/sign-in": {
     post: {
       tags: ["Authentication"],
-      summary: "Sign in with phone/username and password",
-      description: "Authenticates a user and returns a JWT Access Token.",
+      summary: "Sign in with phone or email and password",
+      description: "Authenticates a user using phone number or email address and returns a JWT Access Token.",
       requestBody: {
         required: true,
         content: {
@@ -73,7 +73,7 @@ export const authPaths = {
               type: "object",
               required: ["username", "password"],
               properties: {
-                username: { type: "string", example: "01000000000", description: "Phone number, username, or email" },
+                username: { type: "string", example: "01000000000", description: "Phone number or email address" },
                 password: { type: "string", format: "password", example: "Password123!" }
               }
             }

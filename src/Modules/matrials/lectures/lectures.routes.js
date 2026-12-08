@@ -19,9 +19,9 @@ const uploader = localMulterUpload({
   customPath: (req) =>
     req.body?.title_en
       ? `matrials/lectures/${req.body.title_en
-          .toLowerCase()
-          .replaceAll("@", "_")
-          .replaceAll(".", "_")}`
+        .toLowerCase()
+        .replaceAll("@", "_")
+        .replaceAll(".", "_")}`
       : "matrials/lectures/",
 
   validation: [
