@@ -218,7 +218,8 @@ export const register = asyncHandler(async (req, res, next) => {
 
 export const login = asyncHandler(async (req, res, next) => {
   const { username, password } = req.body;
-  if (!username || !password) {
+ const identifier = username?.trim();
+  if (!identifier || !password) {
     return errorResponse({
       req,
       next,
@@ -226,11 +227,13 @@ export const login = asyncHandler(async (req, res, next) => {
       status: 400,
     });
   }
+
+  const isEmail = identifier.includes("@");
   const user = await db.findFirst({
     model: "user",
-    where: {
-      OR: [{ username }, { email: username }, { phone: username }],
-    },
+    where: isEmail
+      ? { email: { equals: identifier, mode: "insensitive" } }
+      : { phone: identifier },
     include: {
       role: {
         include: {

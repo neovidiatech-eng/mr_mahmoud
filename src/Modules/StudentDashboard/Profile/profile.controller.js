@@ -212,6 +212,21 @@ export const updateProfile = asyncHandler(async (req, res, next) => {
       });
   }
 
+  const trimmedPhone = phone?.trim();
+  if (trimmedPhone && trimmedPhone !== student.user.phone) {
+    const existingPhone = await db.findOne({
+      model: "user",
+      where: { phone: trimmedPhone },
+    });
+    if (existingPhone)
+      return errorResponse({
+        req,
+        message: "PHONE_EXISTS",
+        next,
+        status: 400,
+      });
+  }
+
   const hashedPassword = password ? await hash({ password }) : undefined;
   const shouldCalculateAge = age !== undefined || birth_date;
   const studentAge = shouldCalculateAge
@@ -239,7 +254,7 @@ export const updateProfile = asyncHandler(async (req, res, next) => {
         ...(name && { name }),
         ...(username && { username }),
         ...(hashedPassword && { password: hashedPassword }),
-        ...(phone && { phone }),
+        ...(trimmedPhone && { phone: trimmedPhone }),
         ...(phone_code && { code_country: phone_code }),
         ...(studentAge !== null ? { age: studentAge } : {}),
         ...(gender && { gender }),

@@ -62,4 +62,3 @@ coverage/
 Thumbs.db
 src/configs/*.json
 docker-jitsi-meet/
-docker-jitsi-meet/

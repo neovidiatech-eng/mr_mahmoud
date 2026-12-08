@@ -21,6 +21,7 @@ export const getSubscriptionRequests = asyncHandler(async (req, res, next) => {
       OR: [
         { user: { name: { contains: search, mode: "insensitive" } } },
         { user: { email: { contains: search, mode: "insensitive" } } },
+        { user: { phone: { contains: search, mode: "insensitive" } } },
         { plan: { name: { contains: search, mode: "insensitive" } } },
       ],
     };
@@ -55,8 +56,8 @@ export const getSubscriptionRequests = asyncHandler(async (req, res, next) => {
       if (!s.user) return s;
 
       const redisKey =
-        s.user.email || s.user.phone
-          ? `${s.user.email || s.user.phone}_Student_data`
+        s.user.phone || s.user.email
+          ? `${s.user.phone || s.user.email}_Student_data`
           : null;
       console.log(redisKey);
 
@@ -142,7 +143,7 @@ export const changeStatus = asyncHandler(async (req, res, next) => {
     });
   }
 
-  const redisKey = `${subscriptionRequest.user.email || subscriptionRequest.user.phone}_Student_data`;
+  const redisKey = `${subscriptionRequest.user.phone || subscriptionRequest.user.email}_Student_data`;
   console.log(redisKey);
 
   const studentDataJson = await redis.get(redisKey);

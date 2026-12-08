@@ -239,15 +239,17 @@ export const createStudent = asyncHandler(async (req, res, next) => {
     status
   } = req.body;
 
+  const trimmedEmail = email?.trim() || undefined;
+  const trimmedPhone = phone?.trim();
   const studentAge = resolveStudentAge({ age, birthDate: birth_date });
 
   const [checkUserByEmail, checkUserByPhone, checkPlan, studentRole, settings] =
     await Promise.all([
-      email
-        ? db.findOne({ model: "user", where: { email } })
+      trimmedEmail
+        ? db.findOne({ model: "user", where: { email: trimmedEmail } })
         : Promise.resolve(null),
-      phone
-        ? db.findOne({ model: "user", where: { phone } })
+      trimmedPhone
+        ? db.findOne({ model: "user", where: { phone: trimmedPhone } })
         : Promise.resolve(null),
       db.findOne({ model: "plan", where: { id: planId } }),
       db.findFirst({
@@ -360,9 +362,9 @@ export const createStudent = asyncHandler(async (req, res, next) => {
       model: "user",
       data: {
         name,
-        email: email || undefined,
+        ...(trimmedEmail && { email: trimmedEmail }),
         username,
-        phone: phone || undefined,
+        phone: trimmedPhone,
         password: hashedPassword,
         code_country: phone_code,
         status: status || userStatus.active,
@@ -543,6 +545,21 @@ export const updateStudent = asyncHandler(async (req, res, next) => {
       });
   }
 
+  const trimmedPhone = phone?.trim();
+  if (trimmedPhone && trimmedPhone !== student.user.phone) {
+    const existingPhone = await db.findOne({
+      model: "user",
+      where: { phone: trimmedPhone },
+    });
+    if (existingPhone)
+      return errorResponse({
+        req,
+        next,
+        message: "PHONE_EXISTS",
+        status: 400,
+      });
+  }
+
   if (planId && planId !== student.planId) {
     const plan = await db.findOne({ model: "plan", where: { id: planId } });
     if (!plan)
@@ -636,7 +653,7 @@ export const updateStudent = asyncHandler(async (req, res, next) => {
         ...(gender && { gender }),
         ...(status && { status }),
         ...(studentAge !== null ? { age: studentAge } : {}),
-        ...(phone && { phone }),
+        ...(trimmedPhone && { phone: trimmedPhone }),
         ...(phone_code && { code_country: phone_code }),
         ...(image_path && { image: image_path }),
         ...(timezone && { timezone }),

@@ -435,6 +435,7 @@
   "STATS_FETCHED_SUCCESSFULLY": "تم جلب الإحصائيات بنجاح",
   "SUBMIT_SUCCESS": "تم التسليم بنجاح",
   "VALID_EMAIL": "يرجى إدخال بريد إلكتروني صحيح",
+  "VALID_EMAIL_OR_PHONE": "يرجى إدخال بريد إلكتروني أو رقم هاتف صحيح",
   "EXCEEDED_MAX_STUDENTS": "وصلت هذه الجلسة إلى الحد الأقصى لعدد الطلاب",
   "INSTRUCTOR_CHANGED_SUCCESS": "تم تغيير المعلم بنجاح",
   "INSTRACTOR_ID_REQUIRED": "معرّف المعلم مطلوب",
