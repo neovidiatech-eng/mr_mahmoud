@@ -46,6 +46,36 @@ export const createRequest = asyncHandler(async (req, res, next) => {
   } = req.body;
   const receipt_img = req.file?.finalPath || req.file?.path || null;
 
+  const trimmedName = name?.trim() || undefined;
+  const trimmedEmail = email?.trim() || undefined;
+  const trimmedPhone = phone?.trim() || undefined;
+  const trimmedParentPhone = parentPhone?.trim() || undefined;
+  const trimmedRankId = rankId?.trim() || undefined;
+  const trimmedPassword = password?.trim() || undefined;
+
+  // If client explicitly sent an expired/invalid Bearer token, prompt re-auth
+  if (req.authTokenInvalid && !req.user) {
+    cleanUpUploadedFile(req.file);
+    return errorResponse({
+      req,
+      next,
+      message: "UNAUTHORIZED_INVALID_TOKEN",
+      status: 401,
+      details: { code: "UNAUTHORIZED_INVALID_TOKEN", requiresLogin: true },
+    });
+  }
+
+  // Logged-in non-student accounts (e.g., admin/teacher) cannot submit student purchases
+  if (req.user && !req.user.student) {
+    cleanUpUploadedFile(req.file);
+    return errorResponse({
+      req,
+      next,
+      message: "STUDENT_NOT_FOUND",
+      status: 403,
+    });
+  }
+
   const targetCourseIds =
     Array.isArray(courseIds) && courseIds.length > 0
       ? courseIds
@@ -63,16 +93,57 @@ export const createRequest = asyncHandler(async (req, res, next) => {
     });
   }
 
+  // Verify at least one target course exists before creating a guest account
+  const courses = await db.findMany({
+    model: "courses",
+    where: { id: { in: targetCourseIds } },
+  });
+
+  if (courses.length === 0) {
+    cleanUpUploadedFile(req.file);
+    return errorResponse({
+      req,
+      next,
+      message: "COURSE_NOT_FOUND",
+      status: 404,
+    });
+  }
+
   // 1. Resolve or Create Student
   let student = req.user?.student;
 
   if (!student) {
-    // Search existing user by email or phone
+    if (!trimmedName) {
+      cleanUpUploadedFile(req.file);
+      return errorResponse({
+        req,
+        next,
+        message: "MISSING_NAME",
+        status: 400,
+      });
+    }
+
+    if (!trimmedPhone) {
+      cleanUpUploadedFile(req.file);
+      return errorResponse({
+        req,
+        next,
+        message: "PHONE_REQUIRED",
+        status: 400,
+      });
+    }
+
+    // Search existing user by phone or email
+    const orConditions = [{ phone: trimmedPhone }];
+    if (trimmedEmail) {
+      orConditions.push({
+        email: { equals: trimmedEmail, mode: "insensitive" },
+      });
+    }
+
     const existingUser = await db.findFirst({
       model: "user",
-      where: {
-        OR: [...(email ? [{ email }] : []), ...(phone ? [{ phone }] : [])],
-      },
+      where: { OR: orConditions },
       include: { student: true },
     });
 
@@ -83,10 +154,15 @@ export const createRequest = asyncHandler(async (req, res, next) => {
         next,
         message: "EMAIL_OR_PHONE_ALREADY_REGISTERED_PLEASE_LOGIN",
         status: 400,
+        details: {
+          code: "EMAIL_OR_PHONE_ALREADY_REGISTERED_PLEASE_LOGIN",
+          requiresLogin: true,
+          isPendingApproval: !existingUser.confirmAt,
+        },
       });
     }
 
-    if (!password) {
+    if (!trimmedPassword) {
       cleanUpUploadedFile(req.file);
       return errorResponse({
         req,
@@ -101,16 +177,16 @@ export const createRequest = asyncHandler(async (req, res, next) => {
       where: { name: { equals: "student", mode: "insensitive" } },
     });
 
-    const username = `${(name || "user").trim().replace(/\s+/g, "_").toLowerCase()}_${Date.now().toString().slice(-6)}`;
-    const hashedPassword = await hash({ password });
+    const username = `${trimmedName.replace(/\s+/g, "_").toLowerCase()}_${Date.now().toString().slice(-6)}`;
+    const hashedPassword = await hash({ password: trimmedPassword });
 
     await db.transaction(async (tx) => {
       const newUser = await tx.create({
         model: "user",
         data: {
-          name,
-          email,
-          phone,
+          name: trimmedName,
+          ...(trimmedEmail && { email: trimmedEmail }),
+          phone: trimmedPhone,
           username,
           password: hashedPassword,
           status: "pending",
@@ -123,19 +199,19 @@ export const createRequest = asyncHandler(async (req, res, next) => {
         data: {
           user_id: newUser.id,
           country: "Egypt",
-          ...(parentPhone && { parentNumber: parentPhone }),
-          ...(rankId && { rankId }),
+          ...(trimmedParentPhone && { parentNumber: trimmedParentPhone }),
+          ...(trimmedRankId && { rankId: trimmedRankId }),
         },
       });
     });
   }
 
   // Update parentNumber / rankId on student if missing
-  if (student && (parentPhone || rankId)) {
+  if (student && (trimmedParentPhone || trimmedRankId)) {
     const updateData = {};
-    if (parentPhone && !student.parentNumber)
-      updateData.parentNumber = parentPhone;
-    if (rankId && !student.rankId) updateData.rankId = rankId;
+    if (trimmedParentPhone && !student.parentNumber)
+      updateData.parentNumber = trimmedParentPhone;
+    if (trimmedRankId && !student.rankId) updateData.rankId = trimmedRankId;
     if (Object.keys(updateData).length > 0) {
       await db.updateOne({
         model: "student",
@@ -145,13 +221,9 @@ export const createRequest = asyncHandler(async (req, res, next) => {
     }
   }
 
-  // 2. Fetch courses and create purchase requests
+  // 2. Create purchase requests for fetched courses
   const createdRequests = [];
   const errors = [];
-  const courses = await db.findMany({
-    model: "courses",
-    where: { id: { in: targetCourseIds } },
-  });
 
   for (const cId of targetCourseIds) {
     const course = courses.find((el) => el.id === cId);
@@ -185,7 +257,7 @@ export const createRequest = asyncHandler(async (req, res, next) => {
         studentId: student.id,
         courseId: cId,
         receipt_img,
-        ...(parentPhone && { parentPhone }),
+        ...(trimmedParentPhone && { parentPhone: trimmedParentPhone }),
         ...(notes && { notes }),
       },
       include: requestInclude,
@@ -205,7 +277,8 @@ export const createRequest = asyncHandler(async (req, res, next) => {
 
   // Notify Admins about new course purchase requests
   if (createdRequests.length > 0) {
-    const studentName = student?.user?.name || req.user?.name || "طالب";
+    const studentName =
+      req.user?.name || student?.user?.name || trimmedName || "طالب";
     for (const reqItem of createdRequests) {
       const courseTitle =
         reqItem.course?.title_ar || reqItem.course?.title_en || "كورس";

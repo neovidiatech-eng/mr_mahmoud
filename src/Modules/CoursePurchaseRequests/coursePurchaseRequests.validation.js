@@ -5,14 +5,15 @@ export const createRequestSchema = {
   body: joi
     .object({
       courseId: generalFields.id.optional(),
-      name: generalFields.name.required(),
-      phone: generalFields.phone.required(),
-      email: generalFields.email.optional(),
       courseIds: joi.array().items(generalFields.id).min(1).optional(),
-      parentPhone: joi.string().max(20).allow("").optional(),
-      notes: joi.string().max(1000).allow("").optional(),
-      password: generalFields.password.optional(),
-      confirmPassword: joi.string().valid(joi.ref("password")).optional(),
+      name: generalFields.name.optional().allow("", null),
+      phone: generalFields.phone.optional().allow("", null),
+      email: generalFields.email.optional().allow("", null),
+      rankId: generalFields.id.optional().allow("", null),
+      parentPhone: joi.string().max(20).allow("", null).optional(),
+      notes: joi.string().max(1000).allow("", null).optional(),
+      password: generalFields.password.optional().allow("", null),
+      confirmPassword: joi.string().valid(joi.ref("password")).allow("", null).optional(),
     })
     .or("courseId", "courseIds")
     .required(),
