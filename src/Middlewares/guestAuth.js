@@ -21,11 +21,13 @@ export const guestAuth = asyncHandler(async (req, res, next) => {
   try {
     decoded = verifyToken({ token });
   } catch (tokenErr) {
-    // If token is invalid or expired, continue as guest
+    // If token is invalid or expired, mark it and continue as guest
+    req.authTokenInvalid = true;
     return next();
   }
 
   if (!decoded || !decoded.id) {
+    req.authTokenInvalid = true;
     return next();
   }
 
