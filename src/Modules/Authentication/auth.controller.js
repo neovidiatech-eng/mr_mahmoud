@@ -42,18 +42,34 @@ export const register = asyncHandler(async (req, res, next) => {
     stageId,
   } = req.body;
 
-  if (!phone) {
-    return errorResponse({ req, next, message: "PHONE_REQUIRED", status: 400 });
+  const trimmedPhone = phone?.trim() || null;
+  const trimmedEmail = email?.trim() || null;
+  const trimmedCodeCountry = codeCountry?.trim() || null;
+
+  if (!trimmedPhone && !trimmedEmail) {
+    return errorResponse({
+      req,
+      next,
+      message: "EMAIL_OR_PHONE_REQUIRED",
+      status: 400,
+    });
   }
 
   // 1. Initial validations (Check existence outside transaction to keep it short)
   const [checkUserByEmail, checkUserByPhone, settings, existStage, existRank] =
     await Promise.all([
-      email ? db.findOne({ model: "user", where: { email } }) : null,
-      db.findFirst({
-        model: "user",
-        where: { phone },
-      }),
+      trimmedEmail
+        ? db.findFirst({
+            model: "user",
+            where: { email: { equals: trimmedEmail, mode: "insensitive" } },
+          })
+        : Promise.resolve(null),
+      trimmedPhone
+        ? db.findFirst({
+            model: "user",
+            where: { phone: trimmedPhone },
+          })
+        : Promise.resolve(null),
       db.findFirst({ model: "settings" }),
       db.findFirst({ model: "stage", where: { id: stageId } }),
       db.findFirst({ model: "ranks", where: { id: rankId } }),
@@ -82,10 +98,10 @@ export const register = asyncHandler(async (req, res, next) => {
     return errorResponse({ req, next, message: "ROLE_NOT_FOUND", status: 404 });
   }
 
-  if (email && checkUserByEmail !== null) {
+  if (trimmedEmail && checkUserByEmail !== null) {
     return errorResponse({ req, next, message: "EMAIL_EXISTS", status: 400 });
   }
-  if (checkUserByPhone !== null) {
+  if (trimmedPhone && checkUserByPhone !== null) {
     return errorResponse({ req, next, message: "PHONE_EXISTS", status: 400 });
   }
   if (existStage.rankId !== rankId) {
@@ -145,16 +161,20 @@ export const register = asyncHandler(async (req, res, next) => {
     // Create User record
     const prefix = settings?.userPrefix || "mr_mahmoud";
     const username = `${name.trim().replace(/\s+/g, "-")}${nanoid(5)}_${prefix}`;
+    const effectiveCodeCountry = trimmedPhone
+      ? trimmedCodeCountry || "20"
+      : null;
+
     const user = await tx.create({
       model: "user",
       data: {
         name,
-        email: email || null,
+        email: trimmedEmail,
         age: studentAge,
         username,
         password: hashedPassword,
-        phone,
-        code_country: codeCountry,
+        phone: trimmedPhone,
+        code_country: effectiveCodeCountry,
         role: { connect: { id: userRole.id } },
         timezone: req.timezone || DEFAULT_TIMEZONE,
         confirmAt: null,
@@ -162,15 +182,16 @@ export const register = asyncHandler(async (req, res, next) => {
       },
     });
 
-    // Store Student metadata in Redis
+    // Store Student metadata in Redis (keyed by phone if present, else email)
+    const redisIdentifier = trimmedPhone || trimmedEmail;
     await redis.set(
-      `${phone}_Student_data`,
+      `${redisIdentifier}_Student_data`,
       JSON.stringify({
         name,
-        email: email || null,
+        email: trimmedEmail,
         password: hashedPassword,
-        phone,
-        code_country: codeCountry,
+        phone: trimmedPhone,
+        code_country: effectiveCodeCountry,
         birth_date: birth_date || null,
         gender,
         age: studentAge,
@@ -183,7 +204,7 @@ export const register = asyncHandler(async (req, res, next) => {
       }),
     );
 
-    await redis.expire(`${phone}_Student_data`, 60 * 60 * 24);
+    await redis.expire(`${redisIdentifier}_Student_data`, 60 * 60 * 24);
 
     // Create Subscription Request if a plan is selected
     await tx.create({

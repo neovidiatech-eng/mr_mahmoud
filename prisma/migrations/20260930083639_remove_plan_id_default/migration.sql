@@ -1,3 +1,2 @@
-ly NOT_KEYED_COMMAND: true;
-        readonly IS_READ_ONLY: true;
-       
+-- AlterTable
+ALTER TABLE "student" ALTER COLUMN "planId" DROP DEFAULT;

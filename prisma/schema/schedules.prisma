@@ -11,9 +11,10 @@ model schedule {
   description         String?
   video_path          String?
   slides_path         String?
-  link                String
+  link                String?
   title               String
-  platform            String?                @default("zoom")
+  platform            String?                @default("jitsi")
+  roomName            String?                @unique
   type                String                 @default("half")
   language            String                 @default("en")
   end_time            DateTime

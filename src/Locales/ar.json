@@ -435,6 +435,7 @@
   "SUBMIT_SUCCESS": "تم التسليم بنجاح",
   "VALID_EMAIL": "يرجى إدخال بريد إلكتروني صحيح",
   "VALID_EMAIL_OR_PHONE": "يرجى إدخال بريد إلكتروني أو رقم هاتف صحيح",
+  "EMAIL_OR_PHONE_REQUIRED": "يجب إدخال رقم الهاتف أو البريد الإلكتروني على الأقل",
   "EXCEEDED_MAX_STUDENTS": "وصلت هذه الجلسة إلى الحد الأقصى لعدد الطلاب",
   "INSTRUCTOR_CHANGED_SUCCESS": "تم تغيير المعلم بنجاح",
   "INSTRACTOR_ID_REQUIRED": "معرّف المعلم مطلوب",

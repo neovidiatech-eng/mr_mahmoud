@@ -22,7 +22,7 @@ export const generalFields = {
       "any.required": "TIMEZONE_REQUIRED",
     }),
   url: Joi.string().uri(),
-  platform: Joi.string().valid("zoom", "google").messages({
+  platform: Joi.string().valid("zoom", "google", "jitsi").messages({
     "string.base": "PLATFORM_STRING",
     "string.empty": "PLATFORM_EMPTY",
     "any.only": "PLATFORM_INVALID",

@@ -5,9 +5,9 @@ export const registeritonSchema = {
   body: Joi.object()
     .keys({
       name: generalFields.name.required(),
-      phone: generalFields.phone.required(),
-      codeCountry: generalFields.codeCountry.required(),
-      email: generalFields.email.optional(),
+      phone: generalFields.phone.optional().allow("", null),
+      codeCountry: generalFields.codeCountry.optional().allow("", null),
+      email: generalFields.email.optional().allow("", null),
       stageId: generalFields.id.messages({
         "string.base": "STAGE_ID_MUST_BE_STRING",
         "string.empty": "STAGE_ID_CANNOT_BE_EMPTY",
