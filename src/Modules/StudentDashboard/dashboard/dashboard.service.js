@@ -73,6 +73,7 @@ export const getDashboard = async ({ req, res, next }) => {
       description: true,
       notes: true,
       link: true,
+      roomName: true,
       status: true,
       createdAt: true,
       platform: true,

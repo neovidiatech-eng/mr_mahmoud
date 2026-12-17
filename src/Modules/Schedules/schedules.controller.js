@@ -28,7 +28,11 @@ import {
   toLocal,
 } from "../../Utils/Date/time.js";
 import { settleTeacherReview } from "./sessionSettlement.service.js";
+import { generateJitsiToken } from "../../Utils/Token/jitsiToken.js";
 import dayjs from "dayjs";
+
+const generateScheduleRoomName = () =>
+  `schedule-${Date.now().toString(36)}-${nanoid(6)}`;
 
 /* ------------------------------------------------------------------ */
 /*            Admin creates multiple sessions in one request            */
@@ -386,6 +390,10 @@ export const createSchedule = asyncHandler(async (req, res, next) => {
   const pdf_path = req.files?.pdf?.[0]?.finalPath || req.files?.pdf?.[0]?.path || req.body.pdf_path || req.body.pdfUrl || course.lectures[0]?.pdf_path || null;
 
   // Atomically create the schedule and deduct the session
+  const normalizedPlatform = platform?.trim() || "jitsi";
+  const normalizedLink = link?.trim() || null;
+  const roomName = generateScheduleRoomName();
+
   let newSchedule;
   await db.transaction(async (tx) => {
     newSchedule = await tx.create({
@@ -394,9 +402,10 @@ export const createSchedule = asyncHandler(async (req, res, next) => {
         studentId: isGroup ? null : primaryStudentId,
         teacherId,
         title,
-        platform,
+        platform: normalizedPlatform,
         description,
-        link,
+        link: normalizedLink,
+        roomName,
         notes,
         courseId,
         ...(subjectId && { subjectId }),
@@ -520,6 +529,7 @@ export const createRecurringSchedule = asyncHandler(async (req, res, next) => {
     subjectId,
     title,
     description,
+    platform,
     link,
     notes,
     type,
@@ -679,7 +689,9 @@ export const createRecurringSchedule = asyncHandler(async (req, res, next) => {
       teacherId,
       title: currentLecture?.title || title,
       description,
-      link,
+      platform: platform?.trim() || "jitsi",
+      link: link?.trim() || null,
+      roomName: generateScheduleRoomName(),
       pdf_path,
       slides_path,
       video_path,
@@ -1247,7 +1259,11 @@ export const joinSession = asyncHandler(async (req, res, next) => {
   const role = user.role?.name?.toLowerCase();
 
 
-  const session = await db.findOne({ model: "schedule", where: { id } });
+  const session = await db.findOne({
+    model: "schedule",
+    where: { id },
+    include: { groupStudents: true },
+  });
   if (!session) {
     return errorResponse({
       req,
@@ -1255,6 +1271,31 @@ export const joinSession = asyncHandler(async (req, res, next) => {
       status: 404,
       message: "SESSION_NOT_FOUND",
     });
+  }
+
+  if (role === "student") {
+    const studentId = user.student?.id;
+    const isAssigned =
+      studentId &&
+      (session.studentId === studentId ||
+        session.groupStudents?.some((gs) => gs.studentId === studentId));
+    if (!isAssigned) {
+      return errorResponse({
+        req,
+        next,
+        status: 403,
+        message: "UNAUTHORIZED",
+      });
+    }
+  } else if (role === "teacher") {
+    if (!user.teacher?.id || session.teacherId !== user.teacher.id) {
+      return errorResponse({
+        req,
+        next,
+        status: 403,
+        message: "UNAUTHORIZED",
+      });
+    }
   }
 
   if (session.status === "cancelled") {
@@ -1340,14 +1381,27 @@ export const joinSession = asyncHandler(async (req, res, next) => {
     });
   }
 
+  // Ensure Jitsi roomName exists (lazy backfill for legacy sessions created before Jitsi migration)
+  let roomName = session.roomName;
+  if (!roomName) {
+    roomName = generateScheduleRoomName();
+    await db.updateOne({
+      model: "schedule",
+      where: { id },
+      data: { roomName },
+    });
+  }
+
   // Notify other party
   const targetUserId =
     role === "student" ? session.teacherId : session.studentId;
-  const targetUser = await db.findOne({
-    model: role === "student" ? "teacher" : "student",
-    where: { id: targetUserId },
-    include: { user: true },
-  });
+  const targetUser = targetUserId
+    ? await db.findOne({
+        model: role === "student" ? "teacher" : "student",
+        where: { id: targetUserId },
+        include: { user: true },
+      })
+    : null;
 
   if (targetUser?.user?.id) {
     await db.create({
@@ -1363,7 +1417,23 @@ export const joinSession = asyncHandler(async (req, res, next) => {
     });
   }
 
-  return successResponse({ res, req, status: 200, message: "JOINED_SUCCESS" });
+  const isModerator =
+    role === "teacher" || role === "admin" || role === "super_admin";
+  const token = generateJitsiToken({
+    userId: user.id,
+    roomName,
+    userName: user.name,
+    userEmail: user.email,
+    isModerator,
+  });
+
+  return successResponse({
+    res,
+    req,
+    status: 200,
+    message: "JOINED_SUCCESS",
+    data: { token, roomName },
+  });
 });
 
 export const leaveSession = asyncHandler(async (req, res, next) => {

@@ -16,7 +16,7 @@ export const createSchedule = {
       studentIds: Joi.array().items(generalFields.id).optional().default([]),
       isGroup: Joi.boolean().optional().default(false),
       maxStudents: Joi.string().optional().default("1"),
-      platform: generalFields.platform.required(),
+      platform: generalFields.platform.optional().allow("", null),
       teacherId: generalFields.id
         .messages({
           "string.empty": "TEACHER_ID_REQUIRED",
@@ -43,12 +43,12 @@ export const createSchedule = {
         "string.pattern.base": "DESCRIPTION_INVALID",
       }),
       link: generalFields.url
+        .optional()
+        .allow("", null)
         .messages({
-          "string.empty": "LINK_REQUIRED",
-          "any.required": "LINK_REQUIRED",
+          "string.uri": "LINK_INVALID",
           "string.pattern.base": "LINK_INVALID",
-        })
-        .required(),
+        }),
       notes: Joi.string().max(1000).allow("", null).messages({
         "string.pattern.base": "NOTES_INVALID",
       }),
@@ -98,7 +98,8 @@ export const createRecurringSchedule = {
       subjectId: generalFields.id.optional(),
       title: generalFields.name,
       description: Joi.string().max(1000).allow("", null),
-      link: generalFields.url.required(),
+      platform: generalFields.platform.optional().allow("", null),
+      link: generalFields.url.optional().allow("", null),
       notes: Joi.string().max(1000).allow("", null),
       startTime: Joi.string()
         .regex(/^([01]\d|2[0-3]):?([0-5]\d)$/)
@@ -159,7 +160,8 @@ export const updateSchedule = {
       title: generalFields.name,
       description: Joi.string().max(1000).allow("", null),
       subjectId: generalFields.id.optional(),
-      link: generalFields.url,
+      platform: generalFields.platform.optional().allow("", null),
+      link: generalFields.url.optional().allow("", null),
       notes: Joi.string().max(1000).allow("", null),
       status: Joi.string().valid("planned", "completed", "missed", "cancelled"),
       start_time: Joi.date().greater("now"),
@@ -193,7 +195,8 @@ export const updateRecurringGroup = {
       title: generalFields.name,
       description: Joi.string().max(1000).allow("", null),
       subjectId: generalFields.id.optional(),
-      link: generalFields.url,
+      platform: generalFields.platform.optional().allow("", null),
+      link: generalFields.url.optional().allow("", null),
       notes: Joi.string().max(1000).allow("", null),
       status: Joi.string().valid("planned", "completed", "missed", "cancelled"),
       startTime: Joi.string().regex(/^([01]\d|2[0-3]):?([0-5]\d)$/),

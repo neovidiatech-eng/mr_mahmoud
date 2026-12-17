@@ -10,12 +10,12 @@ export const authPaths = {
           "multipart/form-data": {
             schema: {
               type: "object",
-              required: ["name", "password", "codeCountry", "phone", "parentNumber", "gender", "country", "plan_id", "stageId", "rankId"],
+              required: ["name", "password", "parentNumber", "gender", "country", "plan_id", "stageId", "rankId"],
               properties: {
                 name: { type: "string", example: "Ahmed Ali" },
-                phone: { type: "string", example: "01000000000", description: "Raw unencrypted phone number" },
-                codeCountry: { type: "string", example: "+20" },
-                email: { type: "string", format: "email", example: "ahmed@example.com", description: "Email address (optional)" },
+                phone: { type: "string", example: "01000000000", description: "Raw unencrypted phone number (optional, but either phone or email is required)" },
+                codeCountry: { type: "string", example: "+20", description: "Country calling code (optional)" },
+                email: { type: "string", format: "email", example: "ahmed@example.com", description: "Email address (optional, but either phone or email is required)" },
                 password: { type: "string", format: "password", example: "Password123!" },
                 stageId: { type: "string", format: "uuid", example: "45f94b32-9c16-43b3-8d07-c5ef547781b1", description: "Educational Stage ID" },
                 rankId: { type: "string", format: "uuid", example: "3fa85f64-5717-4562-b3fc-2c963f66afa6", description: "Educational Rank ID" },
@@ -33,12 +33,12 @@ export const authPaths = {
           "application/json": {
             schema: {
               type: "object",
-              required: ["name", "password", "codeCountry", "phone", "parentNumber", "gender", "country", "plan_id", "stageId", "rankId"],
+              required: ["name", "password", "parentNumber", "gender", "country", "plan_id", "stageId", "rankId"],
               properties: {
                 name: { type: "string", example: "Ahmed Ali" },
-                phone: { type: "string", example: "01000000000", description: "Raw unencrypted phone number" },
-                codeCountry: { type: "string", example: "+20" },
-                email: { type: "string", format: "email", example: "ahmed@example.com", description: "Email address (optional)" },
+                phone: { type: "string", example: "01000000000", description: "Raw unencrypted phone number (optional, but either phone or email is required)" },
+                codeCountry: { type: "string", example: "+20", description: "Country calling code (optional)" },
+                email: { type: "string", format: "email", example: "ahmed@example.com", description: "Email address (optional, but either phone or email is required)" },
                 password: { type: "string", format: "password", example: "Password123!" },
                 stageId: { type: "string", format: "uuid", example: "45f94b32-9c16-43b3-8d07-c5ef547781b1", description: "Educational Stage ID" },
                 rankId: { type: "string", format: "uuid", example: "3fa85f64-5717-4562-b3fc-2c963f66afa6", description: "Educational Rank ID" },

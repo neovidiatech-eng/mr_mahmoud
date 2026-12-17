@@ -212,7 +212,22 @@ export const updateProfile = asyncHandler(async (req, res, next) => {
       });
   }
 
-  const trimmedPhone = phone?.trim();
+  const hasPhoneUpdate = phone !== undefined;
+  const trimmedPhone = hasPhoneUpdate ? phone?.trim() || null : undefined;
+  const hasPhoneCodeUpdate = phone_code !== undefined;
+  const trimmedPhoneCode = hasPhoneCodeUpdate
+    ? phone_code?.trim() || null
+    : undefined;
+
+  if (hasPhoneUpdate && trimmedPhone === null && !student.user.email) {
+    return errorResponse({
+      req,
+      message: "EMAIL_OR_PHONE_REQUIRED",
+      next,
+      status: 400,
+    });
+  }
+
   if (trimmedPhone && trimmedPhone !== student.user.phone) {
     const existingPhone = await db.findOne({
       model: "user",
@@ -238,8 +253,8 @@ export const updateProfile = asyncHandler(async (req, res, next) => {
     name ||
     username ||
     password ||
-    phone ||
-    phone_code ||
+    hasPhoneUpdate ||
+    hasPhoneCodeUpdate ||
     age ||
     birth_date ||
     gender ||
@@ -254,8 +269,8 @@ export const updateProfile = asyncHandler(async (req, res, next) => {
         ...(name && { name }),
         ...(username && { username }),
         ...(hashedPassword && { password: hashedPassword }),
-        ...(trimmedPhone && { phone: trimmedPhone }),
-        ...(phone_code && { code_country: phone_code }),
+        ...(hasPhoneUpdate && { phone: trimmedPhone }),
+        ...(hasPhoneCodeUpdate && { code_country: trimmedPhoneCode }),
         ...(studentAge !== null ? { age: studentAge } : {}),
         ...(gender && { gender }),
         ...(timezone && { timezone }),

@@ -124,7 +124,9 @@ export async function seedSchedules() {
         start_time: createDateTime(baseDate, item.start),
         end_time: createDateTime(baseDate, item.end),
 
-        link: "https://zoom.us/j/test",
+        platform: "jitsi",
+        roomName: `schedule-seed-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+        link: null,
       },
     });
   }

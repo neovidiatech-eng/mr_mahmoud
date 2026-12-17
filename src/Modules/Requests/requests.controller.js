@@ -7,6 +7,10 @@ import * as db from "../../database/dbService.js";
 import { normalizeDate } from "../../Utils/Helpers.js";
 import { uploadToCloudinary } from "../../Utils/Cloudinary/upload.js";
 import { notifyAdmins } from "../Notifications/notifications.service.js";
+import { nanoid } from "nanoid";
+
+const generateScheduleRoomName = () =>
+  `schedule-${Date.now().toString(36)}-${nanoid(6)}`;
 
 
 // 1. Create Request (Teacher/Student/Admin)
@@ -220,7 +224,9 @@ export const approveRequest = asyncHandler(async (req, res, next) => {
           courseId: oldSession.courseId,
           title: oldSession.title,
           description: oldSession.description,
-          link: oldSession.link,
+          platform: oldSession.platform || "jitsi",
+          link: oldSession.link || null,
+          roomName: generateScheduleRoomName(),
           start_time: startTime,
           end_time: endTime,
           notes: requestedData.suggested_notes || oldSession.notes,
@@ -260,7 +266,9 @@ export const approveRequest = asyncHandler(async (req, res, next) => {
           courseId: requestedData.courseId,
           title: requestedData.title || "New Session",
           description: "Session created via request",
-          link: "",
+          platform: "jitsi",
+          link: null,
+          roomName: generateScheduleRoomName(),
           start_time: startTime,
           end_time: endTime,
           notes: requestedData.suggested_notes,

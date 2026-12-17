@@ -45,15 +45,15 @@ export const schedulesPaths = {
           "multipart/form-data": {
             schema: {
               type: "object",
-              required: ["platform", "teacherId", "courseId", "title", "link", "start_time", "type", "notification_Time"],
+              required: ["teacherId", "courseId", "title", "start_time", "type", "notification_Time"],
               properties: {
                 title: { type: "string", example: "Physics Chapter 1 Live Session" },
                 description: { type: "string", example: "Discussion on kinematics" },
-                platform: { type: "string", example: "zoom" },
+                platform: { type: "string", enum: ["jitsi", "zoom", "google"], default: "jitsi", description: "Optional (defaults to jitsi)" },
                 teacherId: { type: "string" },
                 courseId: { type: "string" },
                 subjectId: { type: "string" },
-                link: { type: "string", example: "https://zoom.us/j/123456789" },
+                link: { type: "string", description: "Optional external meeting link (not needed for Jitsi)" },
                 notes: { type: "string" },
                 start_time: { type: "string", format: "date-time" },
                 type: { type: "string", example: "individual" },
@@ -85,14 +85,15 @@ export const schedulesPaths = {
           "multipart/form-data": {
             schema: {
               type: "object",
-              required: ["teacherId", "courseId", "link", "startTime", "days", "startDate", "endDate", "notification_Time"],
+              required: ["teacherId", "courseId", "startTime", "days", "startDate", "endDate", "notification_Time"],
               properties: {
                 title: { type: "string" },
                 description: { type: "string" },
+                platform: { type: "string", enum: ["jitsi", "zoom", "google"], default: "jitsi", description: "Optional (defaults to jitsi)" },
                 teacherId: { type: "string" },
                 courseId: { type: "string" },
                 subjectId: { type: "string" },
-                link: { type: "string", example: "https://zoom.us/j/123456789" },
+                link: { type: "string", description: "Optional external meeting link (not needed for Jitsi)" },
                 notes: { type: "string" },
                 startTime: { type: "string", example: "18:00", description: "Time in HH:mm format" },
                 days: {
@@ -214,12 +215,34 @@ export const schedulesPaths = {
   "/schedules/{id}/join": {
     post: {
       tags: ["Schedules Session Lifecycle"],
-      summary: "Join live session",
+      summary: "Join scheduled session (returns Jitsi token & roomName)",
       security: [{ bearerAuth: [] }],
       parameters: [
         { name: "id", in: "path", required: true, schema: { type: "string" } }
       ],
-      responses: { 200: { description: "Joined live session." } }
+      responses: {
+        200: {
+          description: "Joined session successfully — returns Jitsi JWT token and roomName.",
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  message: { type: "string" },
+                  status: { type: "integer", example: 200 },
+                  data: {
+                    type: "object",
+                    properties: {
+                      token: { type: "string", description: "Jitsi JWT token" },
+                      roomName: { type: "string", description: "Jitsi room name" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "/schedules/{id}/leave": {

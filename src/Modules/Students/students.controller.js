@@ -239,14 +239,28 @@ export const createStudent = asyncHandler(async (req, res, next) => {
     status
   } = req.body;
 
-  const trimmedEmail = email?.trim() || undefined;
-  const trimmedPhone = phone?.trim();
+  const trimmedEmail = email?.trim() || null;
+  const trimmedPhone = phone?.trim() || null;
+  const trimmedPhoneCode = phone_code?.trim() || null;
+
+  if (!trimmedEmail && !trimmedPhone) {
+    return errorResponse({
+      req,
+      next,
+      message: "EMAIL_OR_PHONE_REQUIRED",
+      status: 400,
+    });
+  }
+
   const studentAge = resolveStudentAge({ age, birthDate: birth_date });
 
   const [checkUserByEmail, checkUserByPhone, checkPlan, studentRole, settings] =
     await Promise.all([
       trimmedEmail
-        ? db.findOne({ model: "user", where: { email: trimmedEmail } })
+        ? db.findFirst({
+            model: "user",
+            where: { email: { equals: trimmedEmail, mode: "insensitive" } },
+          })
         : Promise.resolve(null),
       trimmedPhone
         ? db.findOne({ model: "user", where: { phone: trimmedPhone } })
@@ -362,11 +376,11 @@ export const createStudent = asyncHandler(async (req, res, next) => {
       model: "user",
       data: {
         name,
-        ...(trimmedEmail && { email: trimmedEmail }),
+        email: trimmedEmail,
         username,
         phone: trimmedPhone,
         password: hashedPassword,
-        code_country: phone_code,
+        code_country: trimmedPhone ? trimmedPhoneCode : null,
         status: status || userStatus.active,
         confirmAt: new Date(),
         gender,
@@ -545,7 +559,22 @@ export const updateStudent = asyncHandler(async (req, res, next) => {
       });
   }
 
-  const trimmedPhone = phone?.trim();
+  const hasPhoneUpdate = phone !== undefined;
+  const trimmedPhone = hasPhoneUpdate ? phone?.trim() || null : undefined;
+  const hasPhoneCodeUpdate = phone_code !== undefined;
+  const trimmedPhoneCode = hasPhoneCodeUpdate
+    ? phone_code?.trim() || null
+    : undefined;
+
+  if (hasPhoneUpdate && trimmedPhone === null && !student.user.email) {
+    return errorResponse({
+      req,
+      next,
+      message: "EMAIL_OR_PHONE_REQUIRED",
+      status: 400,
+    });
+  }
+
   if (trimmedPhone && trimmedPhone !== student.user.phone) {
     const existingPhone = await db.findOne({
       model: "user",
@@ -633,8 +662,8 @@ export const updateStudent = asyncHandler(async (req, res, next) => {
     name ||
     username ||
     password ||
-    phone ||
-    phone_code ||
+    hasPhoneUpdate ||
+    hasPhoneCodeUpdate ||
     parentNumber ||
     birth_date ||
     age ||
@@ -653,8 +682,8 @@ export const updateStudent = asyncHandler(async (req, res, next) => {
         ...(gender && { gender }),
         ...(status && { status }),
         ...(studentAge !== null ? { age: studentAge } : {}),
-        ...(trimmedPhone && { phone: trimmedPhone }),
-        ...(phone_code && { code_country: phone_code }),
+        ...(hasPhoneUpdate && { phone: trimmedPhone }),
+        ...(hasPhoneCodeUpdate && { code_country: trimmedPhoneCode }),
         ...(image_path && { image: image_path }),
         ...(timezone && { timezone }),
       },
