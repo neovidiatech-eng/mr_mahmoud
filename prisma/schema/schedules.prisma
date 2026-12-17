@@ -1,8 +1,8 @@
 model schedule {
   id                  String                 @id @default(uuid())
-  teacherId           String
+  teacherId           String?
   studentId           String?
-  courseId            String
+  courseId            String?
   status              String                 @default("scheduled")
   createdAt           DateTime               @default(now())
   updatedAt           DateTime               @updatedAt
@@ -31,8 +31,8 @@ model schedule {
   rescheduledTo       schedule?              @relation("RescheduleHistory", fields: [rescheduledToId], references: [id])
   rescheduledFrom     schedule?              @relation("RescheduleHistory")
   student             student?               @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  course              courses                @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  teacher             teacher                @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  course              courses?               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  teacher             teacher?               @relation(fields: [teacherId], references: [id], onDelete: Cascade)
   requests            request[]
   lectures            lectures?              @relation(fields: [lecturesId], references: [id])
   lecturesId          String?

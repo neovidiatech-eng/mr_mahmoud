@@ -18,19 +18,17 @@ export const createSchedule = {
       maxStudents: Joi.string().optional().default("1"),
       platform: generalFields.platform.optional().allow("", null),
       teacherId: generalFields.id
+        .optional()
+        .allow("", null)
         .messages({
-          "string.empty": "TEACHER_ID_REQUIRED",
-          "any.required": "TEACHER_ID_REQUIRED",
           "string.pattern.base": "TEACHER_ID_INVALID",
-        })
-        .required(),
+        }),
       courseId: generalFields.id
+        .optional()
+        .allow("", null)
         .messages({
-          "string.empty": "COURSE_ID_REQUIRED",
-          "any.required": "COURSE_ID_REQUIRED",
           "string.pattern.base": "COURSE_ID_INVALID",
-        })
-        .required(),
+        }),
       subjectId: generalFields.id.optional(),
       title: generalFields.name
         .messages({
@@ -93,8 +91,8 @@ export const createRecurringSchedule = {
       studentIds: Joi.array().items(generalFields.id).optional().default([]),
       isGroup: Joi.boolean().optional().default(false),
       maxStudents: Joi.string().optional().default("1"),
-      teacherId: generalFields.id.required(),
-      courseId: generalFields.id.required(),
+      teacherId: generalFields.id.optional().allow("", null),
+      courseId: generalFields.id.optional().allow("", null),
       subjectId: generalFields.id.optional(),
       title: generalFields.name,
       description: Joi.string().max(1000).allow("", null),

@@ -29,10 +29,11 @@ import {
 } from "../../Utils/Date/time.js";
 import { settleTeacherReview } from "./sessionSettlement.service.js";
 import { generateJitsiToken } from "../../Utils/Token/jitsiToken.js";
+import crypto from "node:crypto";
 import dayjs from "dayjs";
 
 const generateScheduleRoomName = () =>
-  `schedule-${Date.now().toString(36)}-${nanoid(6)}`;
+  `schedule-${Date.now().toString(36)}-${crypto.randomBytes(4).toString("hex")}`;
 
 /* ------------------------------------------------------------------ */
 /*            Admin creates multiple sessions in one request            */
@@ -282,20 +283,27 @@ export const createSchedule = asyncHandler(async (req, res, next) => {
     }
   }
 
-  /* check if student, teacher and course exist */
+  const normalizedTeacherId = teacherId?.trim() || null;
+  const normalizedCourseId = courseId?.trim() || null;
+
+  /* check if student, teacher and course exist (when provided) */
   const [student, teacher, course] = await Promise.all([
     primaryStudentId ? db.findOne({
       model: "student",
       where: { id: primaryStudentId },
       include: { plan: true },
     }) : null,
-    checkExist({ model: "teacher", where: { id: teacherId }, next }),
-    checkExist({
-      model: "courses",
-      where: { id: courseId },
-      next,
-      include: { lectures: { orderBy: { order: "asc" } } },
-    }),
+    normalizedTeacherId
+      ? checkExist({ model: "teacher", where: { id: normalizedTeacherId }, next })
+      : null,
+    normalizedCourseId
+      ? checkExist({
+          model: "courses",
+          where: { id: normalizedCourseId },
+          next,
+          include: { lectures: { orderBy: { order: "asc" } } },
+        })
+      : null,
   ]);
 
   if (primaryStudentId && !student) {
@@ -306,7 +314,7 @@ export const createSchedule = asyncHandler(async (req, res, next) => {
       message: "STUDENT_NOT_FOUND",
     });
   }
-  if (!course) {
+  if (normalizedCourseId && !course) {
     return errorResponse({
       req,
       next,
@@ -314,7 +322,7 @@ export const createSchedule = asyncHandler(async (req, res, next) => {
       message: "COURSE_NOT_FOUND",
     });
   }
-  if (!teacher) {
+  if (normalizedTeacherId && !teacher) {
     return errorResponse({
       req,
       next,
@@ -342,15 +350,15 @@ export const createSchedule = asyncHandler(async (req, res, next) => {
       },
     }) : null,
 
-    db.findFirst({
+    normalizedTeacherId ? db.findFirst({
       model: "schedule",
       where: {
-        teacherId,
+        teacherId: normalizedTeacherId,
         status: { not: "cancelled" },
         start_time: { lt: endTime },
         end_time: { gt: startTime },
       },
-    }),
+    }) : null,
   ]);
 
   if (studentSchedule) {
@@ -385,9 +393,9 @@ export const createSchedule = asyncHandler(async (req, res, next) => {
     });
   }
 
-  const video_path = req.files?.video?.[0]?.finalPath || req.files?.video?.[0]?.path || req.body.video_path || req.body.videoUrl || course.lectures[0]?.video_path || null;
-  const slides_path = req.files?.slides?.[0]?.finalPath || req.files?.slides?.[0]?.path || req.body.slides_path || req.body.slidesUrl || course.lectures[0]?.slides_path || null;
-  const pdf_path = req.files?.pdf?.[0]?.finalPath || req.files?.pdf?.[0]?.path || req.body.pdf_path || req.body.pdfUrl || course.lectures[0]?.pdf_path || null;
+  const video_path = req.files?.video?.[0]?.finalPath || req.files?.video?.[0]?.path || req.body.video_path || req.body.videoUrl || course?.lectures?.[0]?.video_path || null;
+  const slides_path = req.files?.slides?.[0]?.finalPath || req.files?.slides?.[0]?.path || req.body.slides_path || req.body.slidesUrl || course?.lectures?.[0]?.slides_path || null;
+  const pdf_path = req.files?.pdf?.[0]?.finalPath || req.files?.pdf?.[0]?.path || req.body.pdf_path || req.body.pdfUrl || course?.lectures?.[0]?.pdf_path || null;
 
   // Atomically create the schedule and deduct the session
   const normalizedPlatform = platform?.trim() || "jitsi";
@@ -400,18 +408,18 @@ export const createSchedule = asyncHandler(async (req, res, next) => {
       model: "schedule",
       data: {
         studentId: isGroup ? null : primaryStudentId,
-        teacherId,
+        teacherId: normalizedTeacherId,
         title,
         platform: normalizedPlatform,
         description,
         link: normalizedLink,
         roomName,
         notes,
-        courseId,
+        courseId: normalizedCourseId,
         ...(subjectId && { subjectId }),
         start_time: startTime,
-        lecturesId: course.lectures[0]?.id || null,
-        order: course.lectures[0]?.order || 0,
+        lecturesId: course?.lectures?.[0]?.id || null,
+        order: course?.lectures?.[0]?.order || 0,
         end_time: endTime,
         type,
         language,
@@ -470,8 +478,12 @@ export const createSchedule = asyncHandler(async (req, res, next) => {
 
   try {
     const [studentRec, teacherRec] = await Promise.all([
-      db.findFirst({ model: "student", where: { id: studentId }, include: { user: true } }),
-      db.findFirst({ model: "teacher", where: { id: teacherId }, include: { user: true } }),
+      primaryStudentId
+        ? db.findFirst({ model: "student", where: { id: primaryStudentId }, include: { user: true } })
+        : null,
+      normalizedTeacherId
+        ? db.findFirst({ model: "teacher", where: { id: normalizedTeacherId }, include: { user: true } })
+        : null,
     ]);
 
     const titleStr = newSchedule.title || "Session";
@@ -561,20 +573,27 @@ export const createRecurringSchedule = asyncHandler(async (req, res, next) => {
     }
   }
 
-  /* check exist student, teacher, course */
+  const normalizedTeacherId = teacherId?.trim() || null;
+  const normalizedCourseId = courseId?.trim() || null;
+
+  /* check exist student, teacher, course (when provided) */
   const [student, teacher, course] = await Promise.all([
     primaryStudentId ? db.findOne({
       model: "student",
       where: { id: primaryStudentId },
       include: { plan: true },
     }) : null,
-    checkExist({ model: "teacher", where: { id: teacherId }, next }),
-    checkExist({
-      model: "courses",
-      where: { id: courseId },
-      next,
-      include: { lectures: { orderBy: { order: "asc" } } },
-    }),
+    normalizedTeacherId
+      ? checkExist({ model: "teacher", where: { id: normalizedTeacherId }, next })
+      : null,
+    normalizedCourseId
+      ? checkExist({
+          model: "courses",
+          where: { id: normalizedCourseId },
+          next,
+          include: { lectures: { orderBy: { order: "asc" } } },
+        })
+      : null,
   ]);
 
   if (primaryStudentId && !student) {
@@ -583,6 +602,22 @@ export const createRecurringSchedule = asyncHandler(async (req, res, next) => {
       next,
       status: 404,
       message: "STUDENT_NOT_FOUND",
+    });
+  }
+  if (normalizedCourseId && !course) {
+    return errorResponse({
+      req,
+      next,
+      status: 404,
+      message: "COURSE_NOT_FOUND",
+    });
+  }
+  if (normalizedTeacherId && !teacher) {
+    return errorResponse({
+      req,
+      next,
+      status: 404,
+      message: "TEACHER_NOT_FOUND",
     });
   }
 
@@ -620,16 +655,18 @@ export const createRecurringSchedule = asyncHandler(async (req, res, next) => {
 
   // Pre-fetch ALL conflicts in 2 queries instead of 2-per-date (N+1 fix)
   const [allTeacherConflicts, allStudentConflicts] = await Promise.all([
-    db.findMany({
-      model: "schedule",
-      where: {
-        teacherId,
-        status: { not: "cancelled" },
-        start_time: { lt: windowEnd },
-        end_time: { gt: windowStart },
-      },
-      select: { id: true, start_time: true, end_time: true, title: true },
-    }),
+    normalizedTeacherId
+      ? db.findMany({
+          model: "schedule",
+          where: {
+            teacherId: normalizedTeacherId,
+            status: { not: "cancelled" },
+            start_time: { lt: windowEnd },
+            end_time: { gt: windowStart },
+          },
+          select: { id: true, start_time: true, end_time: true, title: true },
+        })
+      : [],
     effectiveStudentIds.length > 0 ? db.findMany({
       model: "schedule",
       where: {
@@ -675,9 +712,10 @@ export const createRecurringSchedule = asyncHandler(async (req, res, next) => {
       continue;
     }
 
+    const courseLectures = course?.lectures || [];
     const lectureIndex =
-      schedulesToCreate.length % (course.lectures.length || 1);
-    const currentLecture = course.lectures[lectureIndex];
+      schedulesToCreate.length % (courseLectures.length || 1);
+    const currentLecture = courseLectures[lectureIndex] || null;
 
     const video_path = req.files?.video?.[0]?.finalPath || req.files?.video?.[0]?.path || req.body.video_path || req.body.videoUrl || currentLecture?.video_path || null;
     const slides_path = req.files?.slides?.[0]?.finalPath || req.files?.slides?.[0]?.path || req.body.slides_path || req.body.slidesUrl || currentLecture?.slides_path || null;
@@ -686,8 +724,8 @@ export const createRecurringSchedule = asyncHandler(async (req, res, next) => {
     schedulesToCreate.push({
       studentId: isGroup ? null : primaryStudentId,
       order: currentLecture?.order || 0,
-      teacherId,
-      title: currentLecture?.title || title,
+      teacherId: normalizedTeacherId,
+      title: currentLecture?.title || title || "Session",
       description,
       platform: platform?.trim() || "jitsi",
       link: link?.trim() || null,
@@ -698,7 +736,7 @@ export const createRecurringSchedule = asyncHandler(async (req, res, next) => {
       notes,
       start_time,
       end_time,
-      courseId,
+      courseId: normalizedCourseId,
       ...(subjectId && { subjectId }),
       lecturesId: currentLecture?.id || null,
       is_recurring: true,
@@ -1127,7 +1165,7 @@ export const updateSchedule = asyncHandler(async (req, res, next) => {
     endTime = getEndTime(
       startTime,
       sessionType,
-      schedule.student.plan?.sessionTime,
+      schedule.student?.plan?.sessionTime,
     );
 
     updateData.start_time = startTime;
@@ -1136,24 +1174,28 @@ export const updateSchedule = asyncHandler(async (req, res, next) => {
     scheduleUpdated = true;
 
     // Conflict check
-    const teacher_conflict = await db.findFirst({
-      model: "schedule",
-      where: {
-        teacherId: schedule.teacherId,
-        id: { not: id },
-        start_time: { lt: endTime },
-        end_time: { gt: startTime },
-      },
-    });
-    const student_conflict = await db.findFirst({
-      model: "schedule",
-      where: {
-        studentId: schedule.studentId,
-        id: { not: id },
-        start_time: { lt: endTime },
-        end_time: { gt: startTime },
-      },
-    });
+    const teacher_conflict = schedule.teacherId
+      ? await db.findFirst({
+          model: "schedule",
+          where: {
+            teacherId: schedule.teacherId,
+            id: { not: id },
+            start_time: { lt: endTime },
+            end_time: { gt: startTime },
+          },
+        })
+      : null;
+    const student_conflict = schedule.studentId
+      ? await db.findFirst({
+          model: "schedule",
+          where: {
+            studentId: schedule.studentId,
+            id: { not: id },
+            start_time: { lt: endTime },
+            end_time: { gt: startTime },
+          },
+        })
+      : null;
 
     if (teacher_conflict || student_conflict) {
       return errorResponse({
@@ -1535,8 +1577,8 @@ export const submitReview = asyncHandler(async (req, res, next) => {
       message: "REVIEW_WINDOW_EXPIRED",
     });
 
-  const isStudent = user.id === session.student.user.id;
-  const isTeacher = user.id === session.teacher.user.id;
+  const isStudent = Boolean(session.student?.user?.id && user.id === session.student.user.id);
+  const isTeacher = Boolean(session.teacher?.user?.id && user.id === session.teacher.user.id);
 
   if (!isStudent && !isTeacher)
     return errorResponse({
@@ -1547,8 +1589,16 @@ export const submitReview = asyncHandler(async (req, res, next) => {
     });
 
   const revieweeId = isStudent
-    ? session.teacher.user.id
-    : session.student.user.id;
+    ? session.teacher?.user?.id
+    : session.student?.user?.id;
+  if (!revieweeId) {
+    return errorResponse({
+      req,
+      next,
+      status: 400,
+      message: isStudent ? "TEACHER_NOT_FOUND" : "STUDENT_NOT_FOUND",
+    });
+  }
   const role = isStudent ? "student" : "teacher";
 
   const existingReview = await db.findFirst({
