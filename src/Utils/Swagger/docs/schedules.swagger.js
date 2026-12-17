@@ -45,13 +45,13 @@ export const schedulesPaths = {
           "multipart/form-data": {
             schema: {
               type: "object",
-              required: ["teacherId", "courseId", "title", "start_time", "type", "notification_Time"],
+              required: ["title", "start_time", "type", "notification_Time"],
               properties: {
                 title: { type: "string", example: "Physics Chapter 1 Live Session" },
                 description: { type: "string", example: "Discussion on kinematics" },
                 platform: { type: "string", enum: ["jitsi", "zoom", "google"], default: "jitsi", description: "Optional (defaults to jitsi)" },
-                teacherId: { type: "string" },
-                courseId: { type: "string" },
+                teacherId: { type: "string", description: "Optional teacher UUID" },
+                courseId: { type: "string", description: "Optional course UUID" },
                 subjectId: { type: "string" },
                 link: { type: "string", description: "Optional external meeting link (not needed for Jitsi)" },
                 notes: { type: "string" },
@@ -85,13 +85,13 @@ export const schedulesPaths = {
           "multipart/form-data": {
             schema: {
               type: "object",
-              required: ["teacherId", "courseId", "startTime", "days", "startDate", "endDate", "notification_Time"],
+              required: ["startTime", "days", "startDate", "endDate", "notification_Time"],
               properties: {
                 title: { type: "string" },
                 description: { type: "string" },
                 platform: { type: "string", enum: ["jitsi", "zoom", "google"], default: "jitsi", description: "Optional (defaults to jitsi)" },
-                teacherId: { type: "string" },
-                courseId: { type: "string" },
+                teacherId: { type: "string", description: "Optional teacher UUID" },
+                courseId: { type: "string", description: "Optional course UUID" },
                 subjectId: { type: "string" },
                 link: { type: "string", description: "Optional external meeting link (not needed for Jitsi)" },
                 notes: { type: "string" },

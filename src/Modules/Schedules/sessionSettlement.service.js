@@ -11,7 +11,7 @@ export const settleTeacherReview = async ({
   if (teacherAttended) {
     const shouldPayTeacher = !isPostponedSession(session);
 
-    if (shouldPayTeacher) {
+    if (shouldPayTeacher && session.teacher) {
       const sessionDuration =
         (session.end_time - session.start_time) / (60 * 1000 * 60);
       const payoutAmount = sessionDuration * session.teacher.hour_price;
@@ -46,7 +46,7 @@ export const settleTeacherReview = async ({
       data: { status: "completed" },
     });
 
-    if (studentAttended) {
+    if (studentAttended && session.studentId) {
       await tx.updateOne({
         model: "student",
         where: { id: session.studentId },
@@ -57,11 +57,13 @@ export const settleTeacherReview = async ({
     return;
   }
 
-  await tx.updateOne({
-    model: "student",
-    where: { id: session.studentId },
-    data: { sessions_remaining: { increment: 1 } },
-  });
+  if (session.studentId) {
+    await tx.updateOne({
+      model: "student",
+      where: { id: session.studentId },
+      data: { sessions_remaining: { increment: 1 } },
+    });
+  }
 
   await tx.updateOne({
     model: "schedule",

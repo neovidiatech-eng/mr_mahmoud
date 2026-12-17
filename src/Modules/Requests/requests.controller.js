@@ -7,10 +7,10 @@ import * as db from "../../database/dbService.js";
 import { normalizeDate } from "../../Utils/Helpers.js";
 import { uploadToCloudinary } from "../../Utils/Cloudinary/upload.js";
 import { notifyAdmins } from "../Notifications/notifications.service.js";
-import { nanoid } from "nanoid";
+import crypto from "node:crypto";
 
 const generateScheduleRoomName = () =>
-  `schedule-${Date.now().toString(36)}-${nanoid(6)}`;
+  `schedule-${Date.now().toString(36)}-${crypto.randomBytes(4).toString("hex")}`;
 
 
 // 1. Create Request (Teacher/Student/Admin)

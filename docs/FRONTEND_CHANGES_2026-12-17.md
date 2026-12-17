@@ -113,9 +113,9 @@ await axios.post("/course-purchase-requests", formData, {
 
 ### إيه اللي اتغير في الباك إند؟
 1. **إنشاء وتعديل الحصص (`POST /schedules/create-one`، `POST /schedules/create-recurring`، `PATCH /schedules/:id`):**
-   * حقول **`platform`** و **`link`** بقوا **اختياريين** (يقبلوا `""` أو `null` أو حذفهم من الـ body).
-   * السيستم تلقائيًا بيحفظ `platform: "jitsi"` وبيولّد `roomName` فريد لكل حصة (`schedule-...`).
-   * *(ملاحظة: لو أي شاشة قديمة لسه بتبعت `platform` أو `link` مش هتتكسر).*
+   * حقول **`platform`** و **`link`** و **`teacherId`** و **`courseId`** بقوا **اختياريين** (يقبلوا `""` أو `null` أو حذفهم من الـ body).
+   * السيستم تلقائيًا بيحفظ `platform: "jitsi"` وبيولّد `roomName` فريد بـ lowercase (`schedule-<timestamp>-<hex>`) لكل حصة.
+   * *(ملاحظة: لو أي شاشة قديمة لسه بتبعت `platform` أو `link` أو `teacherId` أو `courseId` مش هتتكسر).*
 2. **الانضمام للحصة (`POST /schedules/:id/join`):**
    * بقى بيرجّع **Jitsi JWT Token** و **`roomName`** في الـ response (نفس شكل `liveSession`):
      ```json
@@ -134,7 +134,8 @@ await axios.post("/course-purchase-requests", formData, {
    * أوبجيكت `nextSchedule` بقى راجع فيه **`roomName`** بجانب باقي الحقول.
 
 ### المطلوب في الفرونت:
-* في فورم **إنشاء/تعديل الحصة المجدولة**: تقدر تشيل حقول اختيار المنصة (`platform`) ورابط الاجتماع (`link`) لأنهم مبقوش مطلوبين.
+* في فورم **إنشاء/تعديل الحصة المجدولة**: تقدر تشيل حقول اختيار المنصة (`platform`) ورابط الاجتماع (`link`)، وكمان `teacherId` و`courseId` بقوا اختياريين لو مش محتاج تبعتهم وقت الإنشاء.
+* في **عرض الحصص**: استخدم optional chaining (`schedule.teacher?.user?.name`, `schedule.course?.title_ar`) لأن `teacher` و`course` ممكن يرجعوا `null`.
 * عند الضغط على **دخول الحصة** (`POST /schedules/:id/join`): استلم `data.token` و `data.roomName` وافتح بيهم غرفة Jitsi بنفس الطريقة المستخدمة في `liveSession`.
 
 ---
@@ -145,4 +146,4 @@ await axios.post("/course-purchase-requests", formData, {
 - [ ] **عرض بيانات الطلاب:** التعامل بأمان مع `user.email === null` و `user.phone === null`.
 - [ ] **شراء الكورس (Logged-in):** إرسال `Bearer token` + `courseId`/`courseIds` + `image` فقط بدون حقول الاسم/الرقم/الباسورد.
 - [ ] **شراء الكورس (Guest Error Handling):** معالجة `details.code === "EMAIL_OR_PHONE_ALREADY_REGISTERED_PLEASE_LOGIN"` (والتفريق بـ `details.isPendingApproval`) ومعالجة `401 UNAUTHORIZED_INVALID_TOKEN`.
-- [ ] **Schedules:** إزالة إجبارية `platform` و `link` من الفورم، وفتح غرفة Jitsi باستخدام `{ token, roomName }` الراجع من `POST /schedules/:id/join`.
+- [ ] **Schedules:** إزالة إجبارية `platform` و `link` و `teacherId` و `courseId` من الفورم، التعامل بأمان مع `schedule.teacher === null` و`schedule.course === null` في العرض، وفتح غرفة Jitsi باستخدام `{ token, roomName }` الراجع من `POST /schedules/:id/join`.
