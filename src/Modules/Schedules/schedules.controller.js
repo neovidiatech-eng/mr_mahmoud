@@ -194,12 +194,14 @@ export const getScheduleById = asyncHandler(async (req, res, next) => {
           title_en: true,
           lectures: {
             select: {
+              id: true,
               title_ar: true,
               title_en: true,
               content_ar: true,
               content_en: true,
-              videoUrl: true,
-              pdfUrl: true,
+              video_path: true,
+              pdf_path: true,
+              slides_path: true,
               date: true,
               order: true,
             },
