@@ -25,7 +25,7 @@ export const registeritonSchema = {
       birth_date: generalFields.birth_date,
       gender: generalFields.gender.required(),
       country: generalFields.country.required(),
-      parentNumber: generalFields.phone.required(),
+      parentNumber: generalFields.phone.optional().allow("",null),
       timezone: generalFields.timezone,
       plan_id: generalFields.id
         .messages({

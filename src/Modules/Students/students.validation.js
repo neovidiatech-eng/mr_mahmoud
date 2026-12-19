@@ -8,7 +8,7 @@ export const createStudentSchema = {
     password: generalFields.password.required(),
     phone: generalFields.phone.optional().allow("", null),
     phone_code: generalFields.codeCountry.optional().allow("", null),
-    parentNumber:generalFields.phone.required(),
+    parentNumber:generalFields.phone.optional().allow("", null),
     country: generalFields.country.required(),
     planId: generalFields.id.not("",null)
       .messages({
