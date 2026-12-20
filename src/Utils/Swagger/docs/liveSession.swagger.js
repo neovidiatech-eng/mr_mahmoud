@@ -1,4 +1,60 @@
 export const liveSessionPaths = {
+  "/livesessions/recurring": {
+    post: {
+      tags: ["Live Sessions"],
+      summary: "Create multiple live sessions in recurring",
+      description:
+        "Creates multiple scheduled live sessions atomically for a given plan and stage, sending a single batched notification to eligible students.",
+      security: [{ bearerAuth: [] }],
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["stageId", "planId", "sessions"],
+              properties: {
+                stageId: {
+                  type: "string",
+                  format: "uuid",
+                  example: "550e8400-e29b-41d4-a716-446655440000",
+                },
+                planId: {
+                  type: "string",
+                  format: "uuid",
+                  example: "859bf2dd-38f1-4d3e-9608-ca7ca4699ce2",
+                },
+                sessions: {
+                  type: "array",
+                  minItems: 1,
+                  items: {
+                    type: "object",
+                    required: ["startAt"],
+                    properties: {
+                      startAt: {
+                        type: "string",
+                        format: "date-time",
+                        example: "2026-12-20T18:00:00.000Z",
+                      },
+                      title: {
+                        type: "string",
+                        example: "Math Revision — Session 1",
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        201: { description: "Live sessions created successfully." },
+        400: { description: "Validation error." },
+        404: { description: "PLAN_NOT_FOUND | STAGE_NOT_FOUND" },
+      },
+    },
+  },
   "/livesessions": {
     post: {
       tags: ["Live Sessions"],

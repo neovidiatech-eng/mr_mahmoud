@@ -20,6 +20,24 @@ export const createLiveSession = asyncHandler(async(req,res,next)=>{
     })
 })
 
+export const createRecurringLiveSessions = asyncHandler(async (req, res, next) => {
+    const { stageId, planId, sessions } = req.body;
+    const userId = req.user.id;
+    const liveSessions = await liveservice.createRecurringLiveSessions({
+        stageId,
+        planId,
+        sessions,
+        userId,
+    });
+    return successResponse({
+        res,
+        req,
+        message: "CREATE_SUCCESS",
+        data: liveSessions,
+        status: 201,
+    });
+})
+
 export const joinLiveSession = asyncHandler(async(req,res,next)=>{
     const {id} = req.params
     const userId = req.user.id
@@ -53,8 +71,8 @@ export const getLiveSession = asyncHandler(async(req,res,next)=>{
 
 })
 export const getAllLiveSessions = asyncHandler(async(req,res,next)=>{
-    const {page,limit,search}= req.query
-    const liveSessions = await liveservice.getAllLiveSessions({page,limit,search})
+    const {page,limit,search,stageId,planId,status}= req.query
+    const liveSessions = await liveservice.getAllLiveSessions({page,limit,search,stageId,planId,status})
     return successResponse({
         req,
         res,
