@@ -17,6 +17,13 @@ router.post("/",
     
 )
 
+router.post("/recurring",
+    authentication,
+    authorize(PERMISSIONS_V2.LIVESESSION.CREATE),
+    validation(schema.createRecurringLiveSessionsSchema),
+    liveController.createRecurringLiveSessions
+)
+
 router.patch("/:id/join",
     authentication,
     authorize(PERMISSIONS_V2.LIVESESSION.JOIN),

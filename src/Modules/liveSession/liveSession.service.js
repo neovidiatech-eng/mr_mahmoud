@@ -1,8 +1,12 @@
 import * as db from "../../database/dbService.js";
+import crypto from "node:crypto";
 import { getNowUTC, toUTC } from "../../Utils/Date/time.js";
 import { liveSessionsStatus } from "../../Utils/Enums/liveSessions.js";
 import { generateJitsiToken } from "../../Utils/Token/jitsiToken.js";
 import { createNotification } from "../Notifications/notifications.service.js";
+
+const generateLiveRoomName = () =>
+  `live-${Date.now().toString(36)}-${crypto.randomBytes(4).toString("hex")}`;
 
 export const createLiveSession = async ({
   planId,
@@ -27,17 +31,19 @@ export const createLiveSession = async ({
   ]);
   if (!plan) {
     const error = new Error("PLAN_NOT_FOUND");
+    error.cause = 404;
     error.isMessageKey = true;
     throw error;
   }
 
   if (!stage) {
     const error = new Error("STAGE_NOT_FOUND");
+    error.cause = 404;
     error.isMessageKey = true;
     throw error;
   }
 
-  const roomName = `live-${Date.now().toString(36)}`;
+  const roomName = generateLiveRoomName();
 
   const parsedStartAt = startAt ? toUTC(startAt).toDate() : new Date();
 
@@ -81,6 +87,85 @@ export const createLiveSession = async ({
   }
 
   return liveSession;
+};
+
+export const createRecurringLiveSessions = async ({
+  planId,
+  userId,
+  stageId,
+  sessions,
+}) => {
+  const [plan, stage] = await Promise.all([
+    db.findFirst({
+      model: "plan",
+      where: { id: planId },
+    }),
+    db.findFirst({
+      model: "stage",
+      where: { id: stageId },
+    }),
+  ]);
+
+  if (!plan) {
+    const error = new Error("PLAN_NOT_FOUND");
+    error.cause = 404;
+    error.isMessageKey = true;
+    throw error;
+  }
+  if (!stage) {
+    const error = new Error("STAGE_NOT_FOUND");
+    error.cause = 404;
+    error.isMessageKey = true;
+    throw error;
+  }
+
+  const sessionsData = sessions.map((session) => ({
+    planId,
+    userId,
+    stageId,
+    startAt: session.startAt ? toUTC(session.startAt).toDate() : new Date(),
+    roomName: generateLiveRoomName(),
+    title: session.title || "",
+    status: liveSessionsStatus.SCHEDULED,
+  }));
+
+  const createdSessions = [];
+  await db.transaction(async (tx) => {
+    for (const data of sessionsData) {
+      const created = await tx.create({
+        model: "liveSession",
+        data,
+      });
+      createdSessions.push(created);
+    }
+  });
+
+  try {
+    const students = await db.findMany({
+      model: "student",
+      where: {
+        stageId,
+        ...(planId ? { planId } : {}),
+      },
+      select: { user_id: true },
+    });
+    const userIds = students.map((student) => student.user_id).filter(Boolean);
+
+    if (userIds.length > 0) {
+      await createNotification({
+        userIds,
+        type: "LIVE_SESSION_SCHEDULED",
+        title_ar: "جلسات مباشرة جديدة",
+        title_en: "New Live Sessions",
+        message_ar: `تمت إضافة ${createdSessions.length} جلسة مباشرة جديدة.`,
+        message_en: `${createdSessions.length} new live sessions have been scheduled.`,
+      });
+    }
+  } catch (err) {
+    console.error("Failed to send live sessions creation notification:", err);
+  }
+
+  return createdSessions;
 };
 
 export const joinLiveSession = async ({ liveSessionId, userId }) => {
@@ -160,12 +245,12 @@ export const joinLiveSession = async ({ liveSessionId, userId }) => {
     });
 
     if (!existingAttendance) {
-      if(studentRecord.liveSessionsRemaining <= 0){
-        const error = new Error("LIVE_SESSIONS_LIMIT_REACHED")
-        error.isMessageKey=true
-        throw error
-      }}
-
+      if (studentRecord.liveSessionsRemaining <= 0) {
+        const error = new Error("LIVE_SESSIONS_LIMIT_REACHED");
+        error.cause = 400;
+        error.isMessageKey = true;
+        throw error;
+      }
 
       await db.create({
         model: "liveSessionAttendances",
@@ -178,9 +263,13 @@ export const joinLiveSession = async ({ liveSessionId, userId }) => {
       await db.updateOne({
         model: "student",
         where: { id: studentRecord.id },
-        data: { attendedLiveSessions: { increment: 1 },liveSessionsRemaining: { decrement: 1 } },
+        data: {
+          attendedLiveSessions: { increment: 1 },
+          liveSessionsRemaining: { decrement: 1 },
+        },
       });
     }
+  }
   
 
   const token = generateJitsiToken({
@@ -214,7 +303,14 @@ export const getLiveSession = async ({ liveSessionId }) => {
   return liveSession;
 };
 
-export const getAllLiveSessions = async ({ page, limit, search }) => {
+export const getAllLiveSessions = async ({
+  page,
+  limit,
+  search,
+  stageId,
+  planId,
+  status,
+}) => {
   const where = {};
   if (search) {
     where.title = {
@@ -222,8 +318,13 @@ export const getAllLiveSessions = async ({ page, limit, search }) => {
       mode: "insensitive",
     };
   }
+  if (stageId) where.stageId = stageId;
+  if (planId) where.planId = planId;
+  if (status) where.status = status;
+
   const result = await db.findManyWithPaginationAndCount({
     model: "liveSession",
+    where,
     page: Number(page) || 1,
     limit: Number(limit) || 10,
     orderBy: {
